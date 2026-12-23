@@ -27,6 +27,8 @@ void ResetGame(GameContext& ctx, GameState nextState) {
     ctx.winner = 0;
     ctx.currentState = nextState;
     ctx.history.clear();
+    ctx.pendingRow = -1;
+    ctx.pendingCol = -1;
 }
 
 void PlacePiece(GameContext& ctx, int row, int col) {
@@ -46,17 +48,19 @@ void PlacePiece(GameContext& ctx, int row, int col) {
 }
 
 void UndoPiece(GameContext& ctx) {
-    if (ctx.history.size() < 2) return;
+    int stepsToUndo = (ctx.currentState == PVE) ? 2 : 1;
 
-    auto last = ctx.history.back();
-    ctx.history.pop_back();
-    ctx.board[last.first][last.second] = 0;
+    while (stepsToUndo > 0 && !ctx.history.empty()) {
+        auto last = ctx.history.back();
+        ctx.history.pop_back();
 
-    auto secondLast = ctx.history.back();
-    ctx.history.pop_back();
-    ctx.board[secondLast.first][secondLast.second] = 0;
+        int playerWhoJustMoved = ctx.board[last.first][last.second];
+        ctx.board[last.first][last.second] = 0;
 
-    ctx.currentPlayer = 1;
+        ctx.currentPlayer = playerWhoJustMoved;
+
+        stepsToUndo--;
+    }
     ctx.gameOver = false;
     ctx.winner = 0;
 }
