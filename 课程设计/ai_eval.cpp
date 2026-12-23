@@ -59,45 +59,97 @@ int scorePoint(const int board[BOARD_SIZE][BOARD_SIZE], int r, int c, int player
     int dirs[4][2] = {{0, 1}, {1, 0}, {1, 1}, {1, -1}};
 
     for (int i = 0; i < 4; ++i) {
-        int count = 1;
-        int block = 0;
+        int line[9];
 
-        for (int step = 1; step <= 4; ++step) {
+        for (int step = -4; step <= 4; ++step) {
             int nr = r + dirs[i][0] * step;
             int nc = c + dirs[i][1] * step;
 
-            if (nr < 0 || nr >= BOARD_SIZE || nc < 0 || nc >= BOARD_SIZE) {
-                block++;
-                break;
+            if (nr < 0 || nr >= BOARD_SIZE || nc < 0 || nc >= BOARD_SIZE) line[step + 4] = 2;
+            else if (board[nr][nc] == player) line[step + 4] = 1;
+            else if (board[nr][nc] == 0) line[step + 4] = 0;
+            else line[step + 4] = 2;
+        }
+        line[4] = 1;
+
+        bool isFive = false;
+        for (int k = 0; k <= 4; ++k) {
+            if (line[k] == 1 && line[k + 1] == 1 && line[k + 2] == 1 && line[k + 3] == 1 && line[k + 4] == 1) {
+                isFive = true; break;
             }
-            if (board[nr][nc] == player) {
-                count++;
-            } else if (board[nr][nc] == 0) {
-                break;
-            } else {
-                block++;
-                break;
+        }
+        if (isFive) return SCORE_FIVE;
+
+        bool isFour = false;
+        for (int k = 0; k <= 3; ++k) {
+            if (line[k] == 0 && line[k + 1] == 1 && line[k + 2] == 1 && line[k + 3] == 1 && line[k + 4] == 1 && line[k + 5] == 0) {
+                totalScore += SCORE_FOUR;
+                isFour = true;
+            }
+        }
+        if (isFour) continue;
+
+        bool isBlockedFour = false;
+        for (int k = 0; k <= 4; ++k) {
+            if ((line[k] == 1 && line[k + 1] == 1 && line[k + 2] == 1 && line[k + 3] == 1 && line[k + 4] == 0) ||
+                (line[k] == 0 && line[k + 1] == 1 && line[k + 2] == 1 && line[k + 3] == 1 && line[k + 4] == 1) ||
+                (line[k] == 1 && line[k + 1] == 1 && line[k + 2] == 0 && line[k + 3] == 1 && line[k + 4] == 1) ||
+                (line[k] == 1 && line[k + 1] == 0 && line[k + 2] == 1 && line[k + 3] == 1 && line[k + 4] == 1) ||
+                (line[k] == 1 && line[k + 1] == 1 && line[k + 2] == 1 && line[k + 3] == 0 && line[k + 4] == 1) ) {
+                totalScore += SCORE_FOUR / 2;
+                isBlockedFour = true;
+            }
+        }
+        if (isBlockedFour) continue;
+
+        bool isThree = false;
+        for (int k = 0; k <= 3; ++k) {
+            if ((line[k] == 0 && line[k + 1] == 1 && line[k + 2] == 1 && line[k + 3] == 1 && line[k + 4] == 0 && line[k + 5] == 0)||
+                (line[k] == 0 && line[k + 1] == 0 && line[k + 2] == 1 && line[k + 3] == 1 && line[k + 4] == 1 && line[k + 5] == 0)||
+                (line[k] == 0 && line[k + 1] == 1 && line[k + 2] == 0 && line[k + 3] == 1 && line[k + 4] == 1 && line[k + 5] == 0)||
+                (line[k] == 0 && line[k + 1] == 1 && line[k + 2] == 1 && line[k + 3] == 0 && line[k + 4] == 1 && line[k + 5] == 0)) {
+                totalScore += SCORE_THREE;
+                isThree = true;
+            }
+        }
+        if (isThree) continue;
+
+        int count1 = 0;
+        int leftBound = -1, rightBound = -1;
+
+        for (int j = 0; j < 9; ++j) {
+            if (line[j] == 1) {
+                count1++;
+                if (leftBound == -1) leftBound = j;
+                rightBound = j;
             }
         }
 
-        for (int step = 1; step <= 4; ++step) {
-            int nr = r - dirs[i][0] * step;
-            int nc = c - dirs[i][1] * step;
-            if (nr < 0 || nr >= BOARD_SIZE || nc < 0 || nc >= BOARD_SIZE) {
-                block++;
-                break;
-            }
-            if (board[nr][nc] == player) {
-                count++;
-            } else if (board[nr][nc] == 0) {
-                break;
-            } else {
-                block++;
-                break;
+        if (count1 >= 2) {
+            bool hasLeftSpace = (leftBound > 0 && line[leftBound - 1] == 0);
+            bool hasRightSpace = (rightBound < 8 && line[rightBound + 1] == 0);
+
+            bool leftDelayedSpace = (leftBound > 1 && line[leftBound - 2] == 0);
+            bool rightDelayedSpace = (rightBound < 7 && line[rightBound + 2] == 0);
+
+            if (!hasLeftSpace && !hasRightSpace) {
+
+            }else {
+                if (count1 == 3) {
+                    if ((hasLeftSpace && !hasRightSpace && !leftDelayedSpace) || (!hasLeftSpace && hasRightSpace && !rightDelayedSpace)) {
+                        totalScore += SCORE_TWO / 3;
+                    }else {
+                        totalScore += SCORE_THREE / 3;
+                    }
+                }else if (count1 == 2) {
+                    if ((hasLeftSpace && !hasRightSpace && !leftDelayedSpace) || (!hasLeftSpace && hasRightSpace && !rightDelayedSpace)) {
+                        totalScore += SCORE_TWO / 3;
+                    }else {
+                        totalScore += SCORE_TWO;
+                    }
+                }
             }
         }
-
-        totalScore += evaluateLine(count, block);
     }
 
     return totalScore;
@@ -120,19 +172,96 @@ int evaluate(const int board[BOARD_SIZE][BOARD_SIZE], int aiPlayer) {
                     continue;
                 }
 
-                int count = 1, block = 0;
-                int nr = r + dirs[i][0], nc = c + dirs[i][1];
-                while (nr >= 0 && nr < BOARD_SIZE && nc >= 0 && nc < BOARD_SIZE && board[nr][nc] == player) {
-                    count++; nr += dirs[i][0]; nc += dirs[i][1];
+                int line[6];
+                for (int step = -1; step <= 4; ++step) {
+                    int nr = r + dirs[i][0] * step, nc = c + dirs[i][1] * step;
+                    if (nr < 0 || nr >= BOARD_SIZE || nc < 0 || nc >= BOARD_SIZE) line[step + 1] = 2;
+                    else if (board[nr][nc] == player) line[step + 1] = 1;
+                    else if (board[nr][nc] == 0) line[step + 1] = 0;
+                    else line[step + 1] = 2;
                 }
-                if (nr < 0 || nr >= BOARD_SIZE || nc < 0 || nc >= BOARD_SIZE || board[nr][nc] != 0) block++;
 
-                score += evaluateLine(count, block);
+                bool isFive = false;
+                for (int k = 0; k <= 1; ++k) {
+                    if (line[k] == 1 && line[k + 1] == 1 && line[k + 2] == 1 && line[k + 3] == 1 && line[k + 4] == 1) {
+                        isFive = true; break;
+                    }
+                }
+                if (isFive) {
+                    if (player == aiPlayer) return WIN_SCORE;
+                    return -WIN_SCORE;
+                }
+
+                bool isFour = false;
+                for (int k = 0; k <= 0; ++k) {
+                    if (line[k] == 0 && line[k + 1] == 1 && line[k + 2] == 1 && line[k + 3] == 1 && line[k + 4] == 1 && line[k + 5] == 0) {
+                        score += SCORE_FOUR; isFour = true;
+                    }
+                }
+                if (isFour) continue;
+
+                bool isBlockedFour = false;
+                for (int k = 0; k <= 1; ++k) {
+                    if ((line[k] == 1 && line[k + 1] == 1 && line[k + 2] == 1 && line[k + 3] == 1 && line[k + 4] == 0) ||
+                        (line[k] == 0 && line[k + 1] == 1 && line[k + 2] == 1 && line[k + 3] == 1 && line[k + 4] == 1) ||
+                        (line[k] == 1 && line[k + 1] == 1 && line[k + 2] == 0 && line[k + 3] == 1 && line[k + 4] == 1) ||
+                        (line[k] == 1 && line[k + 1] == 0 && line[k + 2] == 1 && line[k + 3] == 1 && line[k + 4] == 1) ||
+                        (line[k] == 1 && line[k + 1] == 1 && line[k + 2] == 1 && line[k + 3] == 0 && line[k + 4] == 1)) {
+                        score += SCORE_FOUR / 2; isBlockedFour = true;
+                    }
+                }
+                if (isBlockedFour) continue;
+
+                bool isThree = false;
+                for (int k = 0; k <= 0; ++k) {
+                    if ((line[k] == 0 && line[k + 1] == 1 && line[k + 2] == 1 && line[k + 3] == 1 && line[k + 4] == 0 && line[k + 5] == 0) ||
+                        (line[k] == 0 && line[k + 1] == 0 && line[k + 2] == 1 && line[k + 3] == 1 && line[k + 4] == 1 && line[k + 5] == 0) ||
+                        (line[k] == 0 && line[k + 1] == 1 && line[k + 2] == 0 && line[k + 3] == 1 && line[k + 4] == 1 && line[k + 5] == 0) ||
+                        (line[k] == 0 && line[k + 1] == 1 && line[k + 2] == 1 && line[k + 3] == 0 && line[k + 4] == 1 && line[k + 5] == 0)) {
+                        score += SCORE_THREE; isThree = true;
+                    }
+                }
+                if (isThree) continue;
+
+                int count1 = 0;
+                int leftBound = -1, rightBound = -1;
+
+                for (int j = 0; j < 6; ++j) {
+                    if (line[j] == 1) {
+                        count1++;
+                        if (leftBound == -1) leftBound = j;
+                        rightBound = j;
+                    }
+                }
+
+                if (count1 >= 2) {
+                    bool hasLeftSpace = (leftBound > 0 && line[leftBound - 1] == 0);
+                    bool hasRightSpace = (rightBound < 5 && line[rightBound + 1] == 0);
+
+                    bool leftDelayedSpace = (leftBound > 1 && line[leftBound - 2] == 0);
+                    bool rightDelayedSpace = (rightBound < 4 && line[rightBound + 2] == 0);
+
+                    if (hasLeftSpace || hasRightSpace) {
+                        if (count1 == 3) {
+                            if ((hasLeftSpace && !hasRightSpace && !leftDelayedSpace) || (!hasLeftSpace && hasRightSpace && !rightDelayedSpace)) {
+                                score += SCORE_TWO / 3;
+                            }else {
+                                score += SCORE_THREE / 3;
+                            }
+                        }else if (count1 == 2) {
+                            if ((hasLeftSpace && !hasRightSpace && !leftDelayedSpace) || (!hasLeftSpace && hasRightSpace && !rightDelayedSpace)) {
+                                score += SCORE_TWO / 3;
+                            }else {
+                                score += SCORE_TWO;
+                            }
+                        }
+                    }
+                }
             }
 
             if (player == aiPlayer) aiScore += score;
             else humanScore += score;
         }
     }
-    return aiScore - humanScore * 2;
+    return aiScore - humanScore * 6 / 5;
 }
