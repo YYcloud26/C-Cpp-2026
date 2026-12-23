@@ -2,7 +2,7 @@
 #include "game.h"
 
 struct Point {
-    int row, col;
+    int row, col = -1;
     int score = 0;
 };
 
