@@ -17,26 +17,50 @@ void DrawBoard() {
     }
 }
 
-void DrawPieces(const int board[BOARD_SIZE][BOARD_SIZE]) {
+void DrawPieces(const GameContext& ctx) {
     float radius = CELL_SIZE * 0.4f;
     for (int row = 0; row < BOARD_SIZE; ++row) {
         for (int col = 0; col < BOARD_SIZE; ++col) {
-            if (board[row][col] == 0) continue;
+            if (ctx.board[row][col] == 0) continue;
             float centerX = OFFSET_X + col * CELL_SIZE;
             float centerY = OFFSET_Y + row * CELL_SIZE;
-            if (board[row][col] == 1) {
+            if (ctx.board[row][col] == 1) {
                 DrawCircle(centerX, centerY, radius, BLACK);
                 DrawCircle(centerX - radius * 0.3f, centerY - radius * 0.3f, radius * 0.2f, LIGHTGRAY);
-            } else if (board[row][col] == 2) {
+            } else if (ctx.board[row][col] == 2) {
                 DrawCircle(centerX, centerY, radius, WHITE);
                 DrawCircleLines(centerX, centerY, radius, DARKGRAY);
             }
+        }
+    }
+
+    if (ctx.displayMode == 1 && !ctx.history.empty()) {
+        auto last = ctx.history.back();
+        float centerX = OFFSET_X + last.second * CELL_SIZE;
+        float centerY = OFFSET_Y + last.first * CELL_SIZE;
+        DrawCircleLines(centerX, centerY, radius + 4.0f, RED);
+    }
+
+    if (ctx.displayMode == 2) {
+        for (size_t i = 0; i < ctx.history.size(); ++i) {
+            auto pos = ctx.history[i];
+            float centerX = OFFSET_X + pos.second * CELL_SIZE;
+            float centerY = OFFSET_Y + pos.first * CELL_SIZE;
+
+            const char*text = TextFormat("%d", (int)(i + 1));
+            int fontSize = (i + 1 >= 10) ? 18 : 20;
+            int textWidth = MeasureText(text, fontSize);
+
+            Color textColor = (ctx.board[pos.first][pos.second] == 1) ? WHITE : BLACK;
+
+            DrawText(text, centerX - textWidth / 2.0f, centerY - fontSize / 2.0f, fontSize, textColor);
         }
     }
 }
 
 void DrawPreview(const GameContext& ctx, Vector2 mouse) {
     if (ctx.gameOver) return;
+    if (ctx.currentState == PVE && ctx.currentPlayer != ctx.humanRole) return;
     int col = std::round((mouse.x - OFFSET_X) / CELL_SIZE);
     int row = std::round((mouse.y - OFFSET_Y) / CELL_SIZE);
     if (row >= 0 && row < BOARD_SIZE && col >= 0 && col < BOARD_SIZE && ctx.board[row][col] == 0) {
@@ -63,11 +87,25 @@ void DrawGameStatus(const GameContext& ctx) {
         const char* turnText = (ctx.currentPlayer == 1) ? "Black's Turn" : "White's Turn";
         DrawText(turnText, 320, 30, 30, DARKGRAY);
     }
+
+    if (ctx.isAIThinking) {
+        DrawText("AI is Thinking...", 20, 30, 20, RED);
+    }
+
+    DrawText("Press U to Undo", 20, 760, 20, GRAY);
+
+    const char* modeName = "Normal";
+    if (ctx.displayMode == 1) modeName = "Highlight Last";
+    if (ctx.displayMode == 2) modeName = "Show Numbers";
+
+    const char* modeText = TextFormat("Mode: %s (Press M)", modeName);
+    int textWidth = MeasureText(modeText, 20);
+    DrawText(modeText, (800 - textWidth) / 2.0f, 760, 20, DARKGRAY);
 }
 
 void HandleMenuInput(GameContext& ctx, Vector2 mouse, Rectangle btnPVE, Rectangle btnPVP) {
     if (CheckCollisionPointRec(mouse, btnPVE) && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
-        ResetGame(ctx, PVE);
+        ctx.currentState = PVE_CHOOSE_ROLE;
     }
     if (CheckCollisionPointRec(mouse, btnPVP) && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
         ResetGame(ctx, PVP);
@@ -79,17 +117,64 @@ bool HandleGameInput(GameContext& ctx, Vector2 mouse, Rectangle btnBack) {
         ctx.currentState = MENU;
         return true;
     }
-    if (!ctx.gameOver && IsKeyPressed(KEY_U)) {
-        UndoPiece(ctx);
+
+    if (IsKeyPressed(KEY_M)) {
+        ctx.displayMode = (ctx.displayMode + 1) % 3;
     }
     if (ctx.gameOver && IsKeyPressed(KEY_R)) {
         ResetGame(ctx, ctx.currentState);
         return true;
     }
+    if (IsKeyPressed(KEY_U)) {
+        UndoPiece(ctx);
+    }
     if (!ctx.gameOver && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+        if (ctx.currentState == PVE && ctx.currentPlayer != ctx.humanRole) {
+            return false;
+        }
         int col = std::round((mouse.x - OFFSET_X) / CELL_SIZE);
         int row = std::round((mouse.y - OFFSET_Y) / CELL_SIZE);
         PlacePiece(ctx, row, col);
     }
     return false;
+}
+
+void DrawRoleSelect(Vector2 mouse, Rectangle btnBlack, Rectangle btnWhite, Rectangle btnCancel) {
+    DrawText("Choose Your Role", 240, 150, 40, DARKGRAY);
+
+    bool hoverBlack = CheckCollisionPointRec(mouse, btnBlack);
+    DrawRectangleRounded(btnBlack, 0.3f, 10, hoverBlack ? LIGHTGRAY : GRAY);
+    const char* textBlack = "Play as Black (First)";
+    int textWidthBlack = MeasureText(textBlack, 20);
+    DrawText(textBlack, btnBlack.x + (btnBlack.width - textWidthBlack) / 2, btnBlack.y + 18, 20, hoverBlack ? BLACK : WHITE);
+
+    bool hoverWhite = CheckCollisionPointRec(mouse, btnWhite);
+    DrawRectangleRounded(btnWhite, 0.3f, 10, hoverWhite ? LIGHTGRAY : GRAY);
+    const char* textWhite = "Play as White (Second)";
+    int textWidthWhite = MeasureText(textWhite, 20);
+    DrawText(textWhite, btnWhite.x + (btnWhite.width - textWidthWhite) / 2, btnWhite.y + 18, 20, hoverWhite ? BLACK : WHITE);
+
+    bool hoverCancel = CheckCollisionPointRec(mouse, btnCancel);
+    DrawRectangleRounded(btnCancel, 0.3f, 10, hoverCancel ? LIGHTGRAY : GRAY);
+    const char* textCancel = "Back to Menu";
+    int textWidthCancel = MeasureText(textCancel, 20);
+    DrawText(textCancel, btnCancel.x + (btnCancel.width - textWidthCancel) / 2, btnCancel.y + 18, 20, hoverCancel ? BLACK : WHITE);
+}
+
+void HandleRoleSelectInput(GameContext& ctx, Vector2 mouse, Rectangle btnBlack, Rectangle btnWhite, Rectangle btnCancel) {
+    if (CheckCollisionPointRec(mouse, btnBlack) && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+        ResetGame(ctx, PVE);
+        ctx.humanRole = 1;
+        ctx.aiRole = 2;
+        ctx.currentPlayer = 1;
+    }
+    else if (CheckCollisionPointRec(mouse, btnWhite) && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+        ResetGame(ctx, PVE);
+        ctx.humanRole = 2;
+        ctx.aiRole = 1;
+        ctx.currentPlayer = 1;
+    }
+    else if (CheckCollisionPointRec(mouse, btnCancel) && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+        ctx.currentState = MENU;
+    }
 }
