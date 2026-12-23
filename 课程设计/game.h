@@ -1,6 +1,7 @@
 #pragma once
 #include <vector>
 #include <utility>
+#include <atomic>
 
 const int BOARD_SIZE = 15;
 const int CELL_SIZE = 40;
@@ -10,6 +11,7 @@ const int BOARD_PIXELS = CELL_SIZE * (BOARD_SIZE - 1);
 
 enum GameState {
     MENU,
+    PVE_CHOOSE_ROLE,
     PVP,
     PVE
 };
@@ -21,7 +23,16 @@ struct GameContext {
     int winner = 0;
     GameState currentState = MENU;
 
+    int humanRole = 1;
+    int aiRole = 2;
+
     std::vector<std::pair<int, int>> history;
+
+    int displayMode = 0;
+
+    std::atomic<bool> isAIThinking{false};
+    std::atomic<int> pendingRow{-1};
+    std::atomic<int> pendingCol{-1};
 };
 
 bool CheckWin(const int board[BOARD_SIZE][BOARD_SIZE], int row, int col, int player);
