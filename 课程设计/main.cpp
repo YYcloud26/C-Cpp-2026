@@ -3,6 +3,7 @@
 #include "ui.h"
 #include "ai.h"
 #include "zobrist.h"
+#include <thread>
 
 int main() {
     Zobrist::init();
@@ -12,11 +13,14 @@ int main() {
     SetTargetFPS(60);
 
     GameContext ctx;
-    bool showPVEHint = false;
 
     Rectangle btnPVE = { 250, 350, 300, 60 };
     Rectangle btnPVP = { 250, 450, 300, 60 };
     Rectangle btnBack = { 650, 30, 120, 40 };
+
+    Rectangle btnBlack = { 230, 300, 340, 60 };
+    Rectangle btnWhite = { 230, 400, 340, 60 };
+    Rectangle btnCancel = { 230, 500, 340, 60 };
 
     while (!WindowShouldClose()) {
         Vector2 mouse = GetMousePosition();
@@ -24,11 +28,39 @@ int main() {
         if (ctx.currentState == MENU) {
             HandleMenuInput(ctx, mouse, btnPVE, btnPVP);
         }
+        else if (ctx.currentState == PVE_CHOOSE_ROLE) {
+            HandleRoleSelectInput(ctx, mouse, btnBlack, btnWhite, btnCancel);
+        }
         else if (ctx.currentState == PVP || ctx.currentState == PVE) {
             HandleGameInput(ctx, mouse, btnBack);
 
-            if (ctx.currentState == PVE && !ctx.gameOver && ctx.currentPlayer == 2) {
-                AIMove(ctx);
+            if (ctx.pendingRow != -1) {
+                PlacePiece(ctx, ctx.pendingRow, ctx.pendingCol);
+                ctx.pendingRow = -1;
+                ctx.pendingCol = -1;
+            }
+
+            if (ctx.currentState == PVE && !ctx.gameOver && ctx.currentPlayer == ctx.aiRole && !ctx.isAIThinking) {
+                ctx.isAIThinking = true;
+
+                std::thread aiThread([&ctx]() {
+                    GameContext localCtx;
+                    localCtx.currentState = PVE;
+                    localCtx.currentPlayer = ctx.aiRole;
+                    localCtx.aiRole = ctx.aiRole;
+                    localCtx.humanRole = ctx.humanRole;
+                    for (int r = 0; r < BOARD_SIZE; ++r)
+                        for (int c = 0; c < BOARD_SIZE; ++c)
+                            localCtx.board[r][c] = ctx.board[r][c];
+
+                    AIMove(localCtx);
+                    if (!localCtx.history.empty()) {
+                        ctx.pendingRow = localCtx.history.back().first;
+                        ctx.pendingCol = localCtx.history.back().second;
+                    }
+                    ctx.isAIThinking = false;
+                });
+                aiThread.detach();
             }
         }
 
@@ -48,9 +80,12 @@ int main() {
             const char* textPVP = "Two Players";
             DrawText(textPVP, btnPVP.x + (btnPVP.width - MeasureText(textPVP, 20)) / 2, btnPVP.y + 20, 20, hoverPVP ? BLACK : WHITE);
         }
+        else if (ctx.currentState == PVE_CHOOSE_ROLE) {
+            DrawRoleSelect(mouse, btnBlack, btnWhite, btnCancel);
+        }
         else if (ctx.currentState == PVP || ctx.currentState == PVE) {
             DrawBoard();
-            DrawPieces(ctx.board);
+            DrawPieces(ctx);
             DrawPreview(ctx, mouse);
             DrawBackButton(mouse, btnBack);
             DrawGameStatus(ctx);
